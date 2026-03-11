@@ -1,0 +1,62 @@
+name: 🚀 ghpub Auto-Publish
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump'
+        default: 'auto'
+        type: choice
+        options: [auto, patch, minor, major]
+      force_readme:
+        description: 'Force README regeneration'
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  publish:
+    name: AI Publish Pipeline
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install ghpub
+        run: pip install ghpub  # or: pip install -e . if vendored
+
+      - name: Run ghpub publish
+        run: |
+          ghpub publish \
+            --bump "${{ github.event.inputs.bump || 'auto' }}" \
+            ${{ github.event.inputs.force_readme == 'true' && '--force-readme' || '' }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v4
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/
+
+      - name: Deploy to GitHub Pages
+        id: pages
+        uses: actions/deploy-pages@v4
